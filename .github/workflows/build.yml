@@ -9,8 +9,12 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v4
+      - name: Checkout SHA-256 Repository
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          git fetch --depth=1 origin "${{ github.sha }}"
+          git checkout FETCH_HEAD
 
       - name: Compile VoidX-Tune Binary
         run: |
@@ -26,26 +30,23 @@ jobs:
             voidx-tune
             voidx-tune.sha256
 
-      - name: Notify Telegram (Success)
-        if: success()
+      - name: Notify Telegram
+        if: always()
         env:
           BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          SECRET_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
-          MSG="✅ *VoidX-Tune Build Berhasil*%0A📦 Repo: \`${{ github.repository }}\`%0A🌿 Branch: \`${{ github.ref_name }}\`%0A📝 Commit: \`${{ github.event.head_commit.message }}\`%0A🔗 [Lihat Build & Artifact](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})"
-          curl -s -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
+          CHAT_ID="${SECRET_CHAT_ID:-@ditzkrx6886}"
+          COMMIT_MSG=$(printf '%s' "${{ github.event.head_commit.message }}" | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g')
+          if [ "${{ job.status }}" = "success" ]; then
+            TITLE="✅ <b>VoidX-Tune Build Berhasil</b>"
+          else
+            TITLE="❌ <b>VoidX-Tune Build Gagal</b>"
+          fi
+          URL="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          TEXT=$(printf '%s\n📦 Repo: <code>%s</code>\n🌿 Branch: <code>%s</code>\n📝 Commit: <code>%s</code>\n🔗 <a href="%s">Lihat Build &amp; Artifact</a>' \
+            "$TITLE" "${{ github.repository }}" "${{ github.ref_name }}" "$COMMIT_MSG" "$URL")
+          curl -fsS -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
             -d "chat_id=${CHAT_ID}" \
-            -d "text=${MSG}" \
-            -d "parse_mode=Markdown"
-
-      - name: Notify Telegram (Failed)
-        if: failure()
-        env:
-          BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: |
-          MSG="❌ *VoidX-Tune Build Gagal*%0A📦 Repo: \`${{ github.repository }}\`%0A📝 Commit: \`${{ github.event.head_commit.message }}\`%0A🔗 [Cek Log Error](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})"
-          curl -s -X POST "https://api.telegram.org/bot${BOT_TOKEN}/sendMessage" \
-            -d "chat_id=${CHAT_ID}" \
-            -d "text=${MSG}" \
-            -d "parse_mode=Markdown"
+            -d "parse_mode=HTML" \
+            --data-urlencode "text=${TEXT}"
