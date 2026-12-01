@@ -1,0 +1,11 @@
+[Unit]
+Description=VoidX-Tune CPU Undervolt & GPU DPM Optimizer (Oneshot)
+After=multi-user.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/voidx-tune apply safe
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
