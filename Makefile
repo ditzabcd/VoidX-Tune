@@ -5,7 +5,7 @@ PREFIX ?= /usr/local
 all: voidx-tune
 
 voidx-tune: src/voidx-tune.c
-	$(CC)$(CFLAGS) $< -o$@
+	$(CC) $(CFLAGS) $< -o $@
 
 install: voidx-tune
 	install -Dm755 voidx-tune $(DESTDIR)$(PREFIX)/bin/voidx-tune
